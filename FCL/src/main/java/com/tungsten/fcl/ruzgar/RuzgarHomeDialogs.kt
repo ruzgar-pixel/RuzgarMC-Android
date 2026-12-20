@@ -563,6 +563,13 @@ internal fun RuzgarHomeActivity.searchPages(): List<PageEntry> = listOf(
         RuzgarUi.NEON_AMBER
     ),
     PageEntry(
+        "Sunucular",
+        "Kayıtlı sunucular, canlı durum ve sunucuya katıl",
+        RuzgarHomeActivity.PAGE_SERVERS,
+        R.drawable.ic_baseline_server_24,
+        RuzgarUi.NEON_CYAN
+    ),
+    PageEntry(
         "Oyna",
         "Seçili sürümü başlat",
         RuzgarHomeActivity.PAGE_LAUNCH,

@@ -94,6 +94,7 @@ class RuzgarHomeActivity : FCLActivity() {
         const val PAGE_FILES = "files"
         const val PAGE_LAUNCH = "launch"
         const val PAGE_MANAGE = "manage"
+        const val PAGE_SERVERS = "servers"
 
         private const val PREFS = "ruzgar_home"
         private const val KEY_DISMISSED_UPDATE = "dismissed_update"
@@ -549,7 +550,78 @@ class RuzgarHomeActivity : FCLActivity() {
                 }
             )
         }
+        grid.addView(
+            buildServersTile(),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) }
+        )
         return grid
+    }
+
+    private fun buildServersTile(): View {
+        val accent = RuzgarUi.NEON_CYAN
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = RuzgarUi.ripple(
+                RuzgarUi.gradient(
+                    intArrayOf(Color.parseColor("#1F2A4D"), Color.parseColor("#171230")),
+                    dpf(20f),
+                    dp(1),
+                    RuzgarUi.withAlpha(accent, 0x4D)
+                ),
+                Color.parseColor("#33FFFFFF")
+            )
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Sunucular"
+            setOnClickListener { openPage(PAGE_SERVERS) }
+        }
+        val iconBox = FrameLayout(this).apply {
+            background = RuzgarUi.rounded(
+                RuzgarUi.withAlpha(accent, 0x2E),
+                dpf(13f),
+                dp(1),
+                RuzgarUi.withAlpha(accent, 0x47)
+            )
+        }
+        iconBox.addView(
+            RuzgarUi.icon(this, R.drawable.ic_baseline_server_24, accent),
+            FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)
+        )
+        card.addView(iconBox, LinearLayout.LayoutParams(dp(42), dp(42)))
+
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(RuzgarUi.text(this, "Sunucular", 14f, RuzgarUi.TEXT_PRIMARY, true))
+        col.addView(
+            RuzgarUi.text(this, "Kayıtlı sunucular, canlı durum ve tek dokunuşla katıl", 11f, RuzgarUi.TEXT_MUTED).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) }
+        )
+        card.addView(
+            col,
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                marginStart = dp(11)
+                marginEnd = dp(8)
+            }
+        )
+        card.addView(
+            RuzgarUi.chipView(
+                this,
+                "YENİ",
+                RuzgarUi.withAlpha(RuzgarUi.NEON_CYAN, 0x26),
+                RuzgarUi.NEON_CYAN,
+                9f
+            ),
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+        )
+        card.addView(
+            RuzgarUi.icon(this, R.drawable.ic_baseline_arrow_right_24, RuzgarUi.TEXT_FAINT),
+            LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(6) }
+        )
+        return card
     }
 
     private fun buildTile(tile: TileSpec): View {
@@ -886,6 +958,7 @@ class RuzgarHomeActivity : FCLActivity() {
                 val selected = runCatching { Profiles.getSelectedVersion() }.getOrNull()
                 if (selected.isNullOrBlank()) openMain(PAGE_VERSIONS) else openMain(PAGE_MANAGE)
             }
+            PAGE_SERVERS -> startActivity(Intent(this, RuzgarServersActivity::class.java))
             else -> openMain(page)
         }
     }
