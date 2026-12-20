@@ -725,7 +725,7 @@ class RuzgarHomeActivity : FCLActivity() {
             View(this).apply { background = RuzgarUi.oval(item.accent) },
             FrameLayout.LayoutParams(dp(7), dp(7), Gravity.BOTTOM or Gravity.START).apply {
                 marginStart = dp(8)
-                marginBottom = dp(8)
+                bottomMargin = dp(8)
             }
         )
         card.addView(thumb, LinearLayout.LayoutParams(dp(92), dp(76)))
