@@ -30,7 +30,7 @@ import com.tungsten.fcl.R;
 import com.tungsten.fcl.activity.MainActivity;
 import com.tungsten.fcl.databinding.PageSettingListBinding;
 import com.tungsten.fcl.setting.DownloadSource;
-import com.tungsten.fcl.upgrade.UpdateChecker;
+import com.tungsten.fcl.ruzgar.RuzgarUpdateManager;
 import com.tungsten.fclcore.mod.RemoteModCache;
 import com.tungsten.fclauncher.utils.FCLPath;
 import com.tungsten.fclcore.task.FetchTask;
@@ -98,30 +98,10 @@ public class LauncherSettingPage extends FCLPage implements LauncherSettingAdapt
     public void onButtonClick(LauncherSettingTag tag) {
         switch (tag) {
             case CHECK_UPDATE:
-                if (!UpdateChecker.getInstance().isChecking()) {
-                    UpdateChecker.getInstance().checkManually(getContext()).whenComplete(Schedulers.androidUIThread(), e -> {
-                        if (e != null) {
-                            FCLAlertDialog.Builder builder = new FCLAlertDialog.Builder(getContext());
-                            builder.setCancelable(false);
-                            builder.setAlertLevel(FCLAlertDialog.AlertLevel.ALERT);
-                            builder.setMessage(getContext().getString(R.string.update_check_failed) + "\n" + e);
-                            builder.setNegativeButton(getContext().getString(com.tungsten.fcl.R.string.dialog_positive), null);
-                            builder.create().show();
-                        }
-                    }).start();
-                }
+                RuzgarUpdateManager.checkAndPrompt(getContext(), true);
                 break;
             case SHOW_CHANGELOG:
-                UpdateChecker.getInstance().showCurrentChangelog(getContext()).whenComplete(Schedulers.androidUIThread(), e -> {
-                    if (e != null) {
-                        FCLAlertDialog.Builder builder = new FCLAlertDialog.Builder(getContext());
-                        builder.setCancelable(false);
-                        builder.setAlertLevel(FCLAlertDialog.AlertLevel.ALERT);
-                        builder.setMessage(getContext().getString(R.string.update_check_failed) + "\n" + e);
-                        builder.setNegativeButton(getContext().getString(com.tungsten.fcl.R.string.dialog_positive), null);
-                        builder.create().show();
-                    }
-                }).start();
+                RuzgarUpdateManager.showLatestChangelog(getContext());
                 break;
             case EXPORT_LOG:
                 exportLog();

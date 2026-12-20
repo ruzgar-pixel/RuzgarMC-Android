@@ -166,7 +166,7 @@ class SplashActivity : FCLActivity() {
                 }
             }
             startActivity(
-                handleModpack(Intent(this@SplashActivity, MainActivity::class.java)),
+                handleModpack(Intent(this@SplashActivity, com.tungsten.fcl.ruzgar.RuzgarHomeActivity::class.java)),
                 ActivityOptionsCompat.makeCustomAnimation(this@SplashActivity, 0, 0).toBundle()
             )
             finish()

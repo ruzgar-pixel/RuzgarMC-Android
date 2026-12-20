@@ -58,6 +58,11 @@ import com.mio.util.hasStringId
 import com.mio.util.pixelAwareIcon
 import com.tungsten.fcl.R
 import com.tungsten.fcl.databinding.ActivityMainBinding
+import com.tungsten.fcl.ruzgar.RuzgarHomeActivity
+import com.tungsten.fcl.ui.account.AccountListItem
+import com.tungsten.fcl.ui.account.OfflineAccountSkinDialog
+import com.tungsten.fclcore.auth.offline.OfflineAccount
+import com.tungsten.fcllibrary.browser.FileBrowser
 import com.tungsten.fcl.game.TexturesLoader
 import com.tungsten.fcl.setting.Accounts
 import com.tungsten.fcl.setting.ConfigHolder
@@ -273,11 +278,8 @@ class MainActivity : FCLActivity(), OnSelectListener, View.OnClickListener {
                 _uiManager = uiManager
                 uiManager.registerDefaultBackEvent {
                     if (uiManager.currentUI === uiManager.mainUI) {
-                        val i = Intent(Intent.ACTION_MAIN)
-                        i.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                        i.addCategory(Intent.CATEGORY_HOME)
-                        startActivity(i)
-                        exitProcess(0)
+                        // Ana ekrana (portrait RuzgarHomeActivity) geri don.
+                        finish()
                     } else {
                         home.isSelected = true
                     }
@@ -354,7 +356,6 @@ class MainActivity : FCLActivity(), OnSelectListener, View.OnClickListener {
                     startActivity(Intent(this@MainActivity, ShellActivity::class.java))
                     true
                 }
-                UpdateChecker.getInstance().checkAuto(this@MainActivity).start()
                 if (!checkNotificationPermission() && getSharedPreferences(
                         "launcher",
                         MODE_PRIVATE
@@ -375,6 +376,7 @@ class MainActivity : FCLActivity(), OnSelectListener, View.OnClickListener {
                 if (!modpackHandled) {
                     handleModpack(intent)
                 }
+                handleRuzgarIntent(intent)
                 setupAccountDisplay()
                 setupVersionDisplay()
                 playAnim()
@@ -512,6 +514,7 @@ class MainActivity : FCLActivity(), OnSelectListener, View.OnClickListener {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleNotificationIntent(intent)
+        handleRuzgarIntent(intent)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -1382,6 +1385,95 @@ class MainActivity : FCLActivity(), OnSelectListener, View.OnClickListener {
         mediaPlayer?.let {
             val volume = sharedPreferences.getInt("videoBackgroundVolume", 100) / 100f
             it.setVolume(volume, volume)
+        }
+    }
+
+    /**
+     * RuzgarMC portrait ana ekranindaki kisayollar/haberler icin sayfa yonlendirmesi.
+     */
+    private fun handleRuzgarIntent(intent: Intent?) {
+        if (intent == null) return
+        val page = intent.getStringExtra(RuzgarHomeActivity.EXTRA_OPEN_PAGE) ?: return
+        intent.removeExtra(RuzgarHomeActivity.EXTRA_OPEN_PAGE)
+        if (modpackHandled) return
+        binding.uiLayout.post { openRuzgarPage(page) }
+    }
+
+    private fun openRuzgarPage(page: String) {
+        if (isFinishing || isDestroyed) return
+        when (page) {
+            RuzgarHomeActivity.PAGE_VERSIONS -> {
+                refreshMenuView(null)
+                binding.title.setTextWithAnim(getString(R.string.version))
+                uiManager.switchUI(uiManager.versionUI)
+            }
+
+            RuzgarHomeActivity.PAGE_MODS -> {
+                refreshMenuView(binding.download)
+                if (!binding.download.isSelected) {
+                    binding.download.isSelected = true
+                } else {
+                    onSelect(binding.download)
+                }
+                uiManager.downloadUI.showDownloadPage(
+                    com.tungsten.fcl.ui.download.DownloadUI.PAGE_ID_DOWNLOAD_MOD
+                )
+            }
+
+            RuzgarHomeActivity.PAGE_MANAGE -> {
+                refreshMenuView(binding.manage)
+                if (!binding.manage.isSelected) {
+                    binding.manage.isSelected = true
+                } else {
+                    onSelect(binding.manage)
+                }
+            }
+
+            RuzgarHomeActivity.PAGE_SETTINGS -> {
+                refreshMenuView(binding.setting)
+                if (!binding.setting.isSelected) {
+                    binding.setting.isSelected = true
+                } else {
+                    onSelect(binding.setting)
+                }
+                val tab = uiManager.settingUI.tabLayout.getTabAt(1)
+                if (tab != null && !tab.isSelected) tab.select()
+            }
+
+            RuzgarHomeActivity.PAGE_ACCOUNT -> {
+                refreshMenuView(null)
+                uiManager.switchUI(uiManager.accountUI)
+            }
+
+            RuzgarHomeActivity.PAGE_SKIN -> {
+                val account = Accounts.getSelectedAccount()
+                refreshMenuView(null)
+                if (account is OfflineAccount) {
+                    OfflineAccountSkinDialog(this, AccountListItem(this, account)).show()
+                } else {
+                    uiManager.switchUI(uiManager.accountUI)
+                }
+            }
+
+            RuzgarHomeActivity.PAGE_FILES -> {
+                refreshMenuView(null)
+                FileBrowser.Builder(this)
+                    .setInitDir(FCLPath.SHARED_COMMON_DIR)
+                    .setTitle("Dosyalar")
+                    .create()
+                    .browse(this)
+            }
+
+            RuzgarHomeActivity.PAGE_LAUNCH -> {
+                refreshMenuView(null)
+                val version = Profiles.getSelectedVersion()
+                if (version == null) {
+                    binding.title.setTextWithAnim(getString(R.string.version))
+                    uiManager.switchUI(uiManager.versionUI)
+                } else {
+                    launchVersion(version)
+                }
+            }
         }
     }
 
