@@ -107,9 +107,9 @@ android {
 
     buildTypes {
         getByName("release") {
-            // Play Store surumu ayri ve kalici bir uygulama kimligiyle yayinlanir.
+            // Play Store surumu ayri ve kalici bir uygulama kimligiyle yayinlanir (com.ruzgar.mc).
+            // Uygulama kimligi asagida androidComponents.onVariants icinde atanir.
             // Dogrudan indirilen beta surumleri com.tungsten.fcl.debug olarak kalir.
-            applicationId = "com.ruzgar.mc"
             isMinifyEnabled = false
             resValue("string", "file_browser_provider", "com.ruzgar.mc.provider")
             if (hasRuzgarKey) {
@@ -235,6 +235,10 @@ tasks.matching { it.name.matches(Regex("merge.*Assets")) }.configureEach {
 
 androidComponents {
     onVariants { variant ->
+        // Play Store release: kalici uygulama kimligi (beta: com.tungsten.fcl.debug)
+        if (variant.buildType == "release") {
+            variant.applicationId.set("com.ruzgar.mc")
+        }
         variant.outputs.forEach { output ->
             if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
                 (output.getFilter(ABI)?.identifier ?: "all").let { abi ->
