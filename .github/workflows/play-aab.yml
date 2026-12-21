@@ -43,7 +43,7 @@ jobs:
 
       - name: Decode release keystore
         run: |
-          printf '%s' "$RUZGAR_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ruzgar-release.jks"
+          printf '%s' "$RUZGAR_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/ruzgar-release.jks"
           echo "RUZGAR_KEYSTORE_FILE=$RUNNER_TEMP/ruzgar-release.jks" >> "$GITHUB_ENV"
 
       - name: Build signed AAB (arm64)
