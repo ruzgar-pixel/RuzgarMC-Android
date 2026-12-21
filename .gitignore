@@ -1,4 +1,4 @@
-# Gradle files
+﻿# Gradle files
 .gradle/
 build/
 
@@ -12,7 +12,7 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
-release
+/release
 *.apk
 output.json
 android-ndk-r26d/
@@ -31,7 +31,7 @@ FCL/src/main/java/com/mio/Main.kt
 .DS_Store
 AGENTS.md
 
-# ZCode 会话文件
+# ZCode ä¼šè¯æ–‡ä»¶
 /.zcode/
 .kotlin/
 .zcodeignore

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      RuzgarMC Play Store surumu (release):
+      Uygulama ici APK indirme/kurma kapalidir, guncellemeler Google Play uzerinden gelir.
+      Bu yuzden "bilinmeyen uygulama kurma" izni release manifestinden kaldirilir.
+      Dogrudan indirilen beta surumleri (fordebug) bu kisitlamadan etkilenmez.
+    -->
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+</manifest>
