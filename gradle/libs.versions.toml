@@ -1,9 +1,9 @@
 [versions]
-compileSdk = "35"
+compileSdk = "36"
 datastore = "1.2.1"
 kotlinxSerializationJson = "1.10.0"
 minSdk = "26"
-targetSdk = "34"
+targetSdk = "36"
 agp = "8.13.2"
 kotlin = "2.4.10"
 coreKtx = "1.13.0"

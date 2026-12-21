@@ -97,6 +97,13 @@ object RuzgarUpdateManager {
     fun currentVersion(context: Context): String =
         runCatching { context.getString(R.string.app_version) }.getOrDefault("2.2.0")
 
+    /**
+     * Play Store surumu (com.ruzgar.mc) uygulama ici APK indirip kurmaz;
+     * guncellemeler Google Play uzerinden dagitilir (Play politikasi geregi).
+     */
+    @JvmStatic
+    fun isPlayBuild(context: Context): Boolean = context.packageName == "com.ruzgar.mc"
+
     @JvmStatic
     fun getReleases(context: Context, force: Boolean, callback: ReleaseCallback) {
         val app = context.applicationContext
@@ -130,6 +137,7 @@ object RuzgarUpdateManager {
 
     @JvmStatic
     fun selectUpdate(context: Context, releases: List<RuzgarRelease>): RuzgarUpdateInfo? {
+        if (isPlayBuild(context)) return null
         val local = parseVersion(currentVersion(context)) ?: return null
         for (release in releases) {
             val remote = parseVersion(release.versionName) ?: continue
@@ -298,6 +306,16 @@ object RuzgarUpdateManager {
 
     @JvmStatic
     fun checkAndPrompt(context: Context, manual: Boolean) {
+        if (isPlayBuild(context)) {
+            if (manual) {
+                showMessageDialog(
+                    context,
+                    "Güncellemeler",
+                    "RuzgarMC güncellemeleri Google Play üzerinden gelir. Play Store uygulamasından güncelleyebilirsin."
+                )
+            }
+            return
+        }
         if (manual) {
             Toast.makeText(context, "Güncellemeler kontrol ediliyor…", Toast.LENGTH_SHORT).show()
         }
@@ -419,6 +437,14 @@ object RuzgarUpdateManager {
     @JvmStatic
     fun showUpdateDialog(context: Context, update: RuzgarUpdateInfo) {
         if (!isAlive(context)) return
+        if (isPlayBuild(context)) {
+            showMessageDialog(
+                context,
+                "Güncellemeler",
+                "RuzgarMC güncellemeleri Google Play üzerinden gelir. Play Store uygulamasından güncelleyebilirsin."
+            )
+            return
+        }
         val notes = update.notes.ifBlank { "RuzgarMC'nin yeni sürümü yayında!" }
         val message = buildString {
             append("RuzgarMC v")
@@ -459,6 +485,7 @@ object RuzgarUpdateManager {
 
     @JvmStatic
     fun downloadAndInstall(context: Context, update: RuzgarUpdateInfo) {
+        if (isPlayBuild(context)) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
             showInstallPermissionDialog(context, update)
             return

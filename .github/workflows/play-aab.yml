@@ -1,0 +1,67 @@
+name: Play Store AAB
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Signed AAB (arm64)
+    runs-on: ubuntu-latest
+    env:
+      CURSE_API_KEY: ${{ secrets.CURSE_API_KEY }}
+      OAUTH_API_KEY: ${{ secrets.OAUTH_API_KEY }}
+      RUZGAR_KEYSTORE_PASSWORD: ${{ secrets.RUZGAR_KEYSTORE_PASSWORD }}
+      RUZGAR_KEY_ALIAS: ${{ secrets.RUZGAR_KEY_ALIAS }}
+      RUZGAR_KEY_PASSWORD: ${{ secrets.RUZGAR_KEY_PASSWORD }}
+      RUZGAR_KEYSTORE_B64: ${{ secrets.RUZGAR_KEYSTORE_BASE64 }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Check signing secrets
+        run: |
+          if [ -z "$RUZGAR_KEYSTORE_B64" ] || [ -z "$RUZGAR_KEYSTORE_PASSWORD" ]; then
+            echo "::error::RUZGAR_KEYSTORE_BASE64 / RUZGAR_KEYSTORE_PASSWORD secrets are missing. See PLAY_STORE.md."
+            exit 1
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: 17
+          cache: "gradle"
+
+      - name: Decode release keystore
+        run: |
+          printf '%s' "$RUZGAR_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ruzgar-release.jks"
+          echo "RUZGAR_KEYSTORE_FILE=$RUNNER_TEMP/ruzgar-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed AAB (arm64)
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease -Darch=arm64 --no-daemon
+
+      - name: Verify AAB is signed
+        run: |
+          AAB=$(ls FCL/build/outputs/bundle/release/*.aab | head -n 1)
+          echo "AAB=$AAB"
+          ls -la "$(dirname "$AAB")"
+          unzip -l "$AAB" | grep -E "META-INF/.*\.(RSA|EC|DSA)$" || { echo "::error::AAB is not signed"; exit 1; }
+          jarsigner -verify "$AAB" | tail -n 3
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@v6
+        with:
+          name: RuzgarMC-play-aab
+          path: FCL/build/outputs/bundle/release/*.aab
+          if-no-files-found: error

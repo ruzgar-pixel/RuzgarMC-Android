@@ -36,3 +36,8 @@ AGENTS.md
 .kotlin/
 .zcodeignore
 /.dsh
+
+# RuzgarMC Play release anahtari (asla commit edilmez)
+ruzgar-release.jks
+*.jks.bak
+keystore.properties

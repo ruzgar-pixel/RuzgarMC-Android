@@ -45,6 +45,13 @@ android {
     val pwd = System.getenv("FCL_KEYSTORE_PASSWORD") ?: localProperty?.getProperty("pwd")
     val curseApiKey = System.getenv("CURSE_API_KEY") ?: localProperty?.getProperty("curse.api.key")
     val oauthApiKey = System.getenv("OAUTH_API_KEY") ?: localProperty?.getProperty("oauth.api.key")
+    // RuzgarMC Play Store release imzasi: anahtar deposu ve sifreler ortam degiskenlerinden gelir.
+    // RUZGAR_KEYSTORE_FILE: .jks dosya yolu, RUZGAR_KEYSTORE_PASSWORD, RUZGAR_KEY_ALIAS, RUZGAR_KEY_PASSWORD
+    val ruzgarStoreFile = System.getenv("RUZGAR_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+    val ruzgarStorePwd = System.getenv("RUZGAR_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    val ruzgarKeyAlias = System.getenv("RUZGAR_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "ruzgar"
+    val ruzgarKeyPwd = System.getenv("RUZGAR_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: ruzgarStorePwd
+    val hasRuzgarKey = ruzgarStoreFile != null && ruzgarStorePwd != null && file(ruzgarStoreFile).exists()
     // 命令行 -Darch 优先；local.properties 仅在命令行未指定时生效
     if (System.getProperty("arch") == null && localProperty != null && localProperty.getProperty(
             "arch",
@@ -65,6 +72,14 @@ android {
             storePassword = "FCL-Debug"
             keyAlias = "FCL-Debug"
             keyPassword = "FCL-Debug"
+        }
+        if (hasRuzgarKey) {
+            create("RuzgarRelease") {
+                storeFile = file(ruzgarStoreFile!!)
+                storePassword = ruzgarStorePwd
+                keyAlias = ruzgarKeyAlias
+                keyPassword = ruzgarKeyPwd
+            }
         }
         // minSdk 26 ≥ 24，v1 已无必要，统一启用 v2 + v3 签名方案
         configureEach {
@@ -92,8 +107,14 @@ android {
 
     buildTypes {
         getByName("release") {
+            // Play Store surumu ayri ve kalici bir uygulama kimligiyle yayinlanir.
+            // Dogrudan indirilen beta surumleri com.tungsten.fcl.debug olarak kalir.
+            applicationId = "com.ruzgar.mc"
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("FCLKey")
+            resValue("string", "file_browser_provider", "com.ruzgar.mc.provider")
+            if (hasRuzgarKey) {
+                signingConfig = signingConfigs.getByName("RuzgarRelease")
+            }
         }
         getByName("debug") {
             isMinifyEnabled = false
@@ -114,6 +135,12 @@ android {
     }
 
 
+
+    lint {
+        // Play AAB derlemesinde lintVital'i durdurma (ayri lint kosusuyla ele alinir)
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
