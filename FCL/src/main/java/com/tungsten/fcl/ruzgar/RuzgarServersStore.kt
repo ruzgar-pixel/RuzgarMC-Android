@@ -10,7 +10,9 @@ data class SavedServer(
     val name: String,
     val host: String,
     val port: Int,
-    val note: String = ""
+    val note: String = "",
+    /** Bu sunucuya katilirken istemcide kullanilacak modlarin adlari (kontrol listesi). */
+    val mods: List<String> = emptyList()
 ) {
     /** Oyun istemcisine yazilan adres: varsayilan port (25565) yazilmaz. */
     val address: String get() = if (port == 25565) host else "$host:$port"
@@ -35,7 +37,15 @@ object RuzgarServersStore {
                 val port = o.optInt("port", 25565)
                 if (id.isBlank() || host.isBlank() || port !in 1..65535) continue
                 val name = o.optString("name", "").trim().ifBlank { host }
-                out.add(SavedServer(id, name, host, port, o.optString("note", "")))
+                val mods = ArrayList<String>()
+                val modArr = o.optJSONArray("mods")
+                if (modArr != null) {
+                    for (j in 0 until modArr.length()) {
+                        val m = modArr.optString(j, "").trim()
+                        if (m.isNotEmpty() && !mods.contains(m)) mods.add(m)
+                    }
+                }
+                out.add(SavedServer(id, name, host, port, o.optString("note", ""), mods))
             }
         }
         return out
@@ -51,6 +61,7 @@ object RuzgarServersStore {
                     put("host", s.host)
                     put("port", s.port)
                     put("note", s.note)
+                    put("mods", JSONArray(s.mods))
                 }
             )
         }

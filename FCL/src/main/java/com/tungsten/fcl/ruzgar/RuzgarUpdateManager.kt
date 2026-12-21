@@ -35,6 +35,7 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 data class RuzgarAsset(
     val name: String,
@@ -72,6 +73,11 @@ data class RuzgarUpdateInfo(
 object RuzgarUpdateManager {
     const val REPO = "ruzgar-pixel/RuzgarLauncher"
     const val RELEASES_PAGE = "https://github.com/ruzgar-pixel/RuzgarLauncher/releases"
+    const val WEBSITE_DOWNLOAD = "https://ruzgar-pixel.github.io/RuzgarLauncher/#indir"
+
+    /** Ayni uygulama oturumunda acilis penceresinin hangi surum icin gosterildigi. */
+    @Volatile
+    private var popupShownFor: String? = null
 
     private const val RELEASES_API = "https://api.github.com/repos/ruzgar-pixel/RuzgarLauncher/releases?per_page=15"
     private const val PREFS = "ruzgar_update"
@@ -95,7 +101,7 @@ object RuzgarUpdateManager {
 
     @JvmStatic
     fun currentVersion(context: Context): String =
-        runCatching { context.getString(R.string.app_version) }.getOrDefault("2.2.0")
+        runCatching { context.getString(R.string.app_version) }.getOrDefault("2.3.0")
 
     /**
      * Play Store surumu (com.ruzgar.mc) uygulama ici APK indirip kurmaz;
@@ -434,6 +440,20 @@ object RuzgarUpdateManager {
         attachCard(dialog, context, card, true)
     }
 
+    /**
+     * Ana ekran acildiginda yeni surum varsa bir kez acilis penceresini gosterir
+     * ("Guncelle" / "Websitesine git ve yukle" / "Sonra"). Ayni oturumda tekrar acilmaz;
+     * uygulama yeniden baslatilinca yeni surum hala duruyorsa yeniden gosterilir.
+     */
+    @JvmStatic
+    fun maybeShowStartupPopup(context: Context, update: RuzgarUpdateInfo) {
+        if (isPlayBuild(context)) return
+        if (popupShownFor == update.versionName) return
+        if (!isAlive(context)) return
+        popupShownFor = update.versionName
+        showUpdateDialog(context, update)
+    }
+
     @JvmStatic
     fun showUpdateDialog(context: Context, update: RuzgarUpdateInfo) {
         if (!isAlive(context)) return
@@ -445,41 +465,110 @@ object RuzgarUpdateManager {
             )
             return
         }
-        val notes = update.notes.ifBlank { "RuzgarMC'nin yeni sürümü yayında!" }
-        val message = buildString {
-            append("RuzgarMC v")
-            append(update.versionName)
-            append(" indirmeye hazır.\n\n")
-            append(notes)
-            if (update.asset.size > 0L) {
-                append("\n\nBoyut: ")
-                append(formatSize(update.asset.size))
-            }
-        }
         val dialog = newOverlayDialog(context, true)
         val card = dialogCard(context)
         card.addView(RuzgarUi.chipView(context, "YENİ SÜRÜM", RuzgarUi.withAlpha(RuzgarUi.NEON_CYAN, 0x33), RuzgarUi.NEON_CYAN, 10f))
         card.addView(
-            RuzgarUi.text(context, "RuzgarMC v${update.versionName}", 20f, RuzgarUi.TEXT_PRIMARY, true),
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = RuzgarUi.dp(context, 10) }
-        )
-        val msg = RuzgarUi.text(context, message, 13f, RuzgarUi.TEXT_SOFT).apply {
-            setLineSpacing(RuzgarUi.dpf(context, 2f), 1f)
-        }
-        card.addView(
-            msg,
+            RuzgarUi.text(context, "RuzgarMC'nin yeni sürümü geldi!", 20f, RuzgarUi.TEXT_PRIMARY, true),
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = RuzgarUi.dp(context, 10) }
+        )
+        val sizeTxt = if (update.asset.size > 0L) "  •  " + formatSize(update.asset.size) else ""
+        card.addView(
+            RuzgarUi.text(
+                context,
+                "v${currentVersion(context)} → v${update.versionName}$sizeTxt",
+                12.5f,
+                RuzgarUi.NEON_CYAN,
+                true
+            ),
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = RuzgarUi.dp(context, 5) }
+        )
+        val notes = update.notes.ifBlank {
+            "Yeni sürüm hazır. Tek dokunuşla indirip kurabilir ya da websitesine gidip kurulum dosyasını elle indirebilirsin."
+        }
+        val notesView = RuzgarUi.text(context, notes, 13f, RuzgarUi.TEXT_SOFT).apply {
+            setLineSpacing(RuzgarUi.dpf(context, 2f), 1f)
+            setPadding(
+                RuzgarUi.dp(context, 12),
+                RuzgarUi.dp(context, 10),
+                RuzgarUi.dp(context, 12),
+                RuzgarUi.dp(context, 10)
+            )
+            background = RuzgarUi.rounded(Color.parseColor("#14FFFFFF"), RuzgarUi.dpf(context, 14f))
+        }
+        card.addView(
+            notesView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = RuzgarUi.dp(context, 12) }
+        )
+        card.addView(
+            RuzgarUi.text(
+                context,
+                "Yeni sürüm hazır. Güncelleme sırasında örneklerin, modların, dünyaların ve ayarların korunur.",
+                11.5f,
+                RuzgarUi.TEXT_MUTED
+            ).apply { setLineSpacing(RuzgarUi.dpf(context, 1.8f), 1f) },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = RuzgarUi.dp(context, 10) }
+        )
+
+        val btnCol = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, RuzgarUi.dp(context, 14), 0, 0)
+        }
+        val updateBtn = RuzgarUi.pillButton(context, "Güncelle", true).apply {
+            setOnClickListener {
+                dialog.dismiss()
+                downloadAndInstall(context, update)
+            }
+        }
+        btnCol.addView(
+            updateBtn,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                RuzgarUi.dp(context, 44)
+            )
+        )
+        val webBtn = RuzgarUi.pillButton(context, "Websitesine git ve yükle", false).apply {
+            setOnClickListener {
+                dialog.dismiss()
+                openUrl(context, WEBSITE_DOWNLOAD)
+            }
+        }
+        btnCol.addView(
+            webBtn,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                RuzgarUi.dp(context, 42)
             ).apply { topMargin = RuzgarUi.dp(context, 8) }
         )
-        addDialogButtons(card, context, "Sonra", { dialog.dismiss() }, "İndir ve Kur") {
-            dialog.dismiss()
-            downloadAndInstall(context, update)
+        val laterBtn = RuzgarUi.pillButton(context, "Sonra", false).apply {
+            setOnClickListener { dialog.dismiss() }
         }
+        btnCol.addView(
+            laterBtn,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                RuzgarUi.dp(context, 42)
+            ).apply { topMargin = RuzgarUi.dp(context, 8) }
+        )
+        card.addView(
+            btnCol,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
         attachCard(dialog, context, card, true)
     }
 
@@ -547,6 +636,33 @@ object RuzgarUpdateManager {
         }
     }
 
+    private fun statCell(context: Context, label: String, value: TextView): LinearLayout {
+        val cell = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                RuzgarUi.dp(context, 10),
+                RuzgarUi.dp(context, 8),
+                RuzgarUi.dp(context, 10),
+                RuzgarUi.dp(context, 8)
+            )
+            background = RuzgarUi.rounded(
+                Color.parseColor("#12FFFFFF"),
+                RuzgarUi.dpf(context, 12f),
+                RuzgarUi.dp(context, 1),
+                Color.parseColor("#1FFFFFFF")
+            )
+        }
+        cell.addView(RuzgarUi.text(context, label, 10f, RuzgarUi.TEXT_FAINT, true))
+        cell.addView(
+            value,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = RuzgarUi.dp(context, 3) }
+        )
+        return cell
+    }
+
     private fun startDownload(context: Context, update: RuzgarUpdateInfo) {
         if (!isAlive(context)) return
         val appContext = context.applicationContext
@@ -587,6 +703,51 @@ object RuzgarUpdateManager {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = RuzgarUi.dp(context, 8) }
         )
+
+        // Hiz / gecen sure / kalan sure / indirilen miktar
+        val speedValue = RuzgarUi.text(context, "—", 13f, RuzgarUi.TEXT_PRIMARY, true).apply { maxLines = 1 }
+        val elapsedValue = RuzgarUi.text(context, "00:00", 13f, RuzgarUi.TEXT_PRIMARY, true).apply { maxLines = 1 }
+        val etaValue = RuzgarUi.text(context, "Hesaplanıyor…", 13f, RuzgarUi.TEXT_PRIMARY, true).apply { maxLines = 1 }
+        val doneValue = RuzgarUi.text(context, "—", 13f, RuzgarUi.TEXT_PRIMARY, true).apply { maxLines = 1 }
+        val statRow1 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        statRow1.addView(
+            statCell(context, "HIZ", speedValue),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        statRow1.addView(
+            statCell(context, "GEÇEN SÜRE", elapsedValue),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = RuzgarUi.dp(context, 8)
+            }
+        )
+        val statRow2 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        statRow2.addView(
+            statCell(context, "KALAN SÜRE", etaValue),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        statRow2.addView(
+            statCell(context, "İNDİRİLEN", doneValue),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = RuzgarUi.dp(context, 8)
+            }
+        )
+        val stats = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        stats.addView(statRow1, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        stats.addView(
+            statRow2,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = RuzgarUi.dp(context, 8) }
+        )
+        card.addView(
+            stats,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = RuzgarUi.dp(context, 12) }
+        )
+
         val cancelFlag = AtomicBoolean(false)
         val buttonRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -609,8 +770,52 @@ object RuzgarUpdateManager {
             )
         )
         attachCard(dialog, context, card, false)
+
+        val startedAt = System.currentTimeMillis()
+        val lastDone = AtomicLong(0L)
+        val lastTotal = AtomicLong(if (update.asset.size > 0L) update.asset.size else 0L)
+        val lastSpeed = AtomicLong(0L)
+        val finished = AtomicBoolean(false)
+
+        fun refreshStats() {
+            val now = System.currentTimeMillis()
+            val elapsedMs = (now - startedAt).coerceAtLeast(0L)
+            elapsedValue.text = formatClock(elapsedMs)
+            val done = lastDone.get()
+            val total = lastTotal.get()
+            val speed = lastSpeed.get()
+            speedValue.text = when {
+                speed > 0L -> formatSpeed(speed)
+                done > 0L -> "Ölçülüyor…"
+                else -> "—"
+            }
+            etaValue.text = when {
+                total > 0L && done >= total -> "Bitti"
+                speed > 0L && total > done -> "~" + formatDuration(((total - done) / speed.toDouble()).toLong())
+                else -> "Hesaplanıyor…"
+            }
+            doneValue.text = if (total > 0L) {
+                formatSize(done) + " / " + formatSize(total)
+            } else {
+                formatSize(done)
+            }
+        }
+
+        val ticker = object : Runnable {
+            override fun run() {
+                if (!dialog.isShowing || finished.get()) return
+                refreshStats()
+                mainHandler.postDelayed(this, 500L)
+            }
+        }
+        mainHandler.postDelayed(ticker, 500L)
+        dialog.setOnDismissListener {
+            mainHandler.removeCallbacks(ticker)
+        }
         cancelButton.setOnClickListener {
             cancelFlag.set(true)
+            finished.set(true)
+            mainHandler.removeCallbacks(ticker)
             dialog.dismiss()
             runCatching {
                 File(appContext.cacheDir, "ruzgar_update").listFiles()?.forEach { it.delete() }
@@ -619,27 +824,31 @@ object RuzgarUpdateManager {
         Thread {
             try {
                 val apk = downloadApk(appContext, update, cancelFlag) { percent, done, total ->
+                    val elapsedMs = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
+                    lastDone.set(done)
+                    if (total > 0L) lastTotal.set(total)
+                    if (elapsedMs >= 400L) {
+                        lastSpeed.set((done * 1000.0 / elapsedMs).toLong())
+                    }
                     mainHandler.post {
                         if (!dialog.isShowing) return@post
                         if (percent >= 0) progress.progress = percent.coerceIn(0, 100)
-                        status.text = if (total > 0L) {
-                            val sb = StringBuilder()
-                            sb.append(formatSize(done)).append(" / ").append(formatSize(total))
-                            if (percent >= 0) sb.append("  •  %").append(percent)
-                            sb.toString()
-                        } else {
-                            formatSize(done) + " indirildi"
-                        }
+                        status.text = if (percent >= 0) "İndiriliyor…  %$percent" else "Bağlanılıyor…"
+                        refreshStats()
                     }
                 }
                 if (cancelFlag.get()) return@Thread
+                finished.set(true)
                 mainHandler.post {
+                    mainHandler.removeCallbacks(ticker)
                     if (dialog.isShowing) dialog.dismiss()
                     showReadyToInstallDialog(context, update, apk)
                 }
             } catch (e: Exception) {
                 if (cancelFlag.get()) return@Thread
+                finished.set(true)
                 mainHandler.post {
+                    mainHandler.removeCallbacks(ticker)
                     if (dialog.isShowing) dialog.dismiss()
                     showMessageDialog(
                         context,
@@ -772,6 +981,32 @@ object RuzgarUpdateManager {
         val kb = bytes / 1024.0
         if (kb < 1024.0) return String.format(Locale.forLanguageTag("tr-TR"), "%.0f KB", kb)
         return String.format(Locale.forLanguageTag("tr-TR"), "%.1f MB", kb / 1024.0)
+    }
+
+    private fun formatSpeed(bytesPerSec: Long): String {
+        if (bytesPerSec <= 0L) return "—"
+        val tr = Locale.forLanguageTag("tr-TR")
+        val kb = bytesPerSec / 1024.0
+        if (kb < 1024.0) return String.format(tr, "%.0f KB/sn", kb)
+        return String.format(tr, "%.1f MB/sn", kb / 1024.0)
+    }
+
+    private fun formatClock(elapsedMs: Long): String {
+        val total = (elapsedMs / 1000L).coerceAtLeast(0L)
+        val m = total / 60L
+        val s = total % 60L
+        return String.format(Locale.US, "%02d:%02d", m, s)
+    }
+
+    private fun formatDuration(totalSec: Long): String {
+        val s = totalSec.coerceAtLeast(0L)
+        if (s < 60L) return "$s sn"
+        val m = s / 60L
+        val r = s % 60L
+        if (m < 60L) return "$m dk " + String.format(Locale.US, "%02d", r) + " sn"
+        val h = m / 60L
+        val mm = m % 60L
+        return "$h sa " + String.format(Locale.US, "%02d", mm) + " dk"
     }
 
     private fun isAlive(context: Context): Boolean =

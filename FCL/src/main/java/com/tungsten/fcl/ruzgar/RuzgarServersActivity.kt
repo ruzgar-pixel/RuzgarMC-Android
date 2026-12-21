@@ -345,7 +345,7 @@ class RuzgarServersActivity : FCLActivity() {
         val lines = listOf(
             "Canlı sorgu Minecraft Server List Ping ile yapılır: MOTD, sürüm, oyuncu sayısı ve ping doğrudan sunucudan okunur.",
             "Sunucu tarafına mod, eklenti veya veri paketi kurmak bu ekrandan yapılamaz. RuzgarMC Android bir istemci başlatıcısıdır; telefonda Paper/Fabric sunucusu barındırılamaz. Bu içerikleri PC'deki RuzgarMC sunucularında kurabilirsin.",
-            "İstemci tarafı modları seçili sürüme Modlar sayfasından ekleyebilirsin."
+            "Her sunucu kartındaki Mod Ekle düğmesiyle o sunucu için istemci modu listesi tutabilir, mod dosyalarını Modlar sayfasından indirebilirsin."
         )
         lines.forEach { line ->
             val row = LinearLayout(this).apply {
@@ -364,7 +364,7 @@ class RuzgarServersActivity : FCLActivity() {
             )
             card.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        val modsBtn = RuzgarUi.pillButton(this, "İstemci modlarını aç", false).apply {
+        val modsBtn = RuzgarUi.pillButton(this, "Modları indir (Modlar sayfası)", false).apply {
             setOnClickListener { openMain(RuzgarHomeActivity.PAGE_MODS) }
         }
         card.addView(
@@ -591,6 +591,20 @@ class RuzgarServersActivity : FCLActivity() {
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(5) }
             )
         }
+        if (srv.mods.isNotEmpty()) {
+            card.addView(
+                RuzgarUi.text(
+                    this,
+                    "İstemci modları (${srv.mods.size}): " + srv.mods.joinToString(", "),
+                    11f,
+                    RuzgarUi.NEON_CYAN
+                ).apply {
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(5) }
+            )
+        }
 
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -600,6 +614,17 @@ class RuzgarServersActivity : FCLActivity() {
             setOnClickListener { showJoinDialog(srv) }
         }
         actions.addView(join, LinearLayout.LayoutParams(0, dp(38), 1f))
+        val addMod = RuzgarUi.pillButton(this, "Mod Ekle", false).apply {
+            minWidth = 0
+            setPadding(dp(11), 0, dp(11), 0)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setOnClickListener { showServerModsDialog(srv) }
+        }
+        addMod.contentDescription = "Mod Ekle"
+        actions.addView(
+            addMod,
+            LinearLayout.LayoutParams(WRAP_CONTENT, dp(38)).apply { marginStart = dp(6) }
+        )
         val edit = RuzgarUi.iconButton(
             this, R.drawable.ic_baseline_edit_24, 18, RuzgarUi.TEXT_SOFT
         ) { showEditDialog(srv) }
@@ -863,6 +888,13 @@ class RuzgarServersActivity : FCLActivity() {
         rows.add("Adres" to srv.host)
         rows.add("Port" to srv.port.toString())
         if (srv.note.isNotBlank()) rows.add("Not" to srv.note)
+        rows.add(
+            "İstemci modları" to if (srv.mods.isEmpty()) {
+                "Henüz eklenmedi"
+            } else {
+                srv.mods.joinToString(", ")
+            }
+        )
 
         val table = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         rows.forEach { (key, value) ->
@@ -891,17 +923,32 @@ class RuzgarServersActivity : FCLActivity() {
         card.addView(
             RuzgarUi.text(
                 this,
-                "Sunucu verileri Minecraft Server List Ping ile canlı okunur. İstemci modları için Modlar sayfasını kullanabilirsin; sunucu tarafı içerik kurulumu PC'de yapılır.",
+                "Sunucu verileri Minecraft Server List Ping ile canlı okunur. Sunucu tarafı mod/eklenti kurulumu PC'deki RuzgarMC ile yapılır; bu telefonda Mod Ekle yalnızca bu sunucu için istemci modu listesi tutar.",
                 11f,
                 RuzgarUi.TEXT_MUTED
             ).apply { setLineSpacing(dpf(1.6f), 1f) },
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) }
         )
 
+        val modsBtn = RuzgarUi.pillButton(
+            this,
+            if (srv.mods.isEmpty()) "Mod Ekle" else "Modları düzenle (${srv.mods.size})",
+            false
+        ).apply {
+            setOnClickListener {
+                dialog.dismiss()
+                showServerModsDialog(srv)
+            }
+        }
+        card.addView(
+            modsBtn,
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(40)).apply { topMargin = dp(12) }
+        )
+
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            setPadding(0, dp(14), 0, 0)
+            setPadding(0, dp(10), 0, 0)
         }
         val close = RuzgarUi.pillButton(this, "Kapat", false).apply {
             minWidth = dp(70)
@@ -933,6 +980,177 @@ class RuzgarServersActivity : FCLActivity() {
         buttons.addView(join, LinearLayout.LayoutParams(WRAP_CONTENT, dp(42)))
         card.addView(buttons, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         showCardDialog(dialog, card, cancelable = true, alignTop = true)
+    }
+
+    /**
+     * Sunucuya "Mod Ekle": Android telefonda sunucu barindirilamaz ve sunucu tarafi mod kurulamaz.
+     * Bu ekran o sunucuya katilirken kullanilacak istemci modlarinin listesini tutar;
+     * mod dosyalari Modlar sayfasindan indirilir.
+     */
+    private fun showServerModsDialog(srv: SavedServer) {
+        val dialog = newOverlayDialog(true)
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val card = makeDialogCard()
+        card.addView(
+            RuzgarUi.chipView(
+                this,
+                "MOD EKLE",
+                RuzgarUi.withAlpha(RuzgarUi.NEON_PURPLE, 0x33),
+                RuzgarUi.NEON_PURPLE,
+                10f
+            )
+        )
+        card.addView(
+            RuzgarUi.text(this, srv.name, 19f, RuzgarUi.TEXT_PRIMARY, true),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) }
+        )
+        card.addView(
+            RuzgarUi.text(this, srv.address, 12.5f, RuzgarUi.NEON_CYAN),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(3) }
+        )
+        val info = RuzgarUi.text(
+            this,
+            "Android telefonda sunucu barındırılamaz; sunucu tarafı modlar (Fabric modları, Paper eklentileri) sunucu sahibi tarafından PC'deki RuzgarMC → Sunucular → Mod Ekle ile kurulur.\n\nBuraya eklediklerin bu sunucuya katılırken telefonunda çalışacak istemci modlarıdır. Mod dosyalarını Modlar sayfasından indirip seçili sürüme kurarsın; Fabric sunucusunda aynı modlar sunucuda da yoksa bağlanamayabilirsin.",
+            12f,
+            RuzgarUi.TEXT_SOFT
+        ).apply {
+            setLineSpacing(dpf(1.8f), 1f)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = RuzgarUi.rounded(Color.parseColor("#14FFFFFF"), dpf(14f))
+        }
+        card.addView(
+            info,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) }
+        )
+
+        if (srv.mods.isNotEmpty()) {
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            srv.mods.forEach { mod ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(11), dp(7), dp(4), dp(7))
+                    background = RuzgarUi.rounded(Color.parseColor("#14FFFFFF"), dpf(12f))
+                }
+                row.addView(
+                    View(this).apply { background = RuzgarUi.oval(RuzgarUi.NEON_CYAN) },
+                    LinearLayout.LayoutParams(dp(6), dp(6))
+                )
+                row.addView(
+                    RuzgarUi.text(this, mod, 12.5f, RuzgarUi.TEXT_SOFT).apply {
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    },
+                    LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(8) }
+                )
+                val remove = RuzgarUi.iconButton(
+                    this, R.drawable.ic_baseline_delete_24, 16, RuzgarUi.NEON_RED
+                ) {
+                    val updated = updateServerMods(srv, srv.mods.filter { it != mod })
+                    dialog.dismiss()
+                    showServerModsDialog(updated)
+                }
+                remove.contentDescription = "Modu kaldır"
+                row.addView(remove, LinearLayout.LayoutParams(dp(34), dp(34)))
+                list.addView(
+                    row,
+                    LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) }
+                )
+            }
+            card.addView(
+                list,
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) }
+            )
+        } else {
+            card.addView(
+                RuzgarUi.text(this, "Henüz bu sunucu için mod eklenmedi.", 11.5f, RuzgarUi.TEXT_FAINT),
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(9) }
+            )
+        }
+
+        val modInput = inputField("Mod adı (örn. Sodium, Fabric API)", "", InputType.TYPE_CLASS_TEXT)
+        modInput.imeOptions = EditorInfo.IME_ACTION_DONE
+        card.addView(
+            modInput,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) }
+        )
+        val errorView = RuzgarUi.text(this, "", 11.5f, RuzgarUi.NEON_RED).apply {
+            visibility = View.GONE
+        }
+        card.addView(
+            errorView,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) }
+        )
+
+        fun addMod() {
+            val name = (modInput.text?.toString() ?: "").trim().replace(Regex("\\s+"), " ").take(40)
+            if (name.isEmpty()) {
+                errorView.text = "Mod adını yaz (örn. Sodium)."
+                errorView.visibility = View.VISIBLE
+                return
+            }
+            if (srv.mods.any { it.equals(name, ignoreCase = true) }) {
+                errorView.text = "Bu mod zaten listede."
+                errorView.visibility = View.VISIBLE
+                return
+            }
+            if (srv.mods.size >= 20) {
+                errorView.text = "En fazla 20 mod ekleyebilirsin."
+                errorView.visibility = View.VISIBLE
+                return
+            }
+            val updated = updateServerMods(srv, srv.mods + name)
+            dialog.dismiss()
+            showServerModsDialog(updated)
+        }
+        modInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                addMod()
+                true
+            } else {
+                false
+            }
+        }
+
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, 0)
+        }
+        val close = RuzgarUi.pillButton(this, "Kapat", false).apply {
+            setOnClickListener { dialog.dismiss() }
+        }
+        buttons.addView(close, LinearLayout.LayoutParams(WRAP_CONTENT, dp(42)).apply {
+            marginEnd = dp(8)
+        })
+        val add = RuzgarUi.pillButton(this, "Ekle", true).apply {
+            setOnClickListener { addMod() }
+        }
+        buttons.addView(add, LinearLayout.LayoutParams(WRAP_CONTENT, dp(42)))
+        card.addView(buttons, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        val goMods = RuzgarUi.pillButton(this, "Modları indir (Modlar sayfası)", false).apply {
+            setOnClickListener {
+                dialog.dismiss()
+                openMain(RuzgarHomeActivity.PAGE_MODS)
+            }
+        }
+        card.addView(
+            goMods,
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(40)).apply { topMargin = dp(8) }
+        )
+
+        showCardDialog(dialog, card, cancelable = true, alignTop = true)
+    }
+
+    /** Sunucunun istemci mod listesini gunceller, kaydeder ve listeyi yeniden cizer. */
+    private fun updateServerMods(srv: SavedServer, mods: List<String>): SavedServer {
+        val updated = srv.copy(mods = mods)
+        val index = servers.indexOfFirst { it.id == srv.id }
+        if (index >= 0) servers[index] = updated else servers.add(updated)
+        saveServers()
+        renderServers()
+        return updated
     }
 
     private fun showJoinDialog(srv: SavedServer) {

@@ -1050,10 +1050,14 @@ class RuzgarHomeActivity : FCLActivity() {
             override fun onSuccess(releases: List<RuzgarRelease>) {
                 if (isFinishing || isDestroyed) return
                 this@RuzgarHomeActivity.releases = releases
-                pendingUpdate = RuzgarUpdateManager.selectUpdate(this@RuzgarHomeActivity, releases)
+                val update = RuzgarUpdateManager.selectUpdate(this@RuzgarHomeActivity, releases)
+                pendingUpdate = update
                 updateBellDot()
                 renderBanner()
                 renderNews()
+                if (update != null) {
+                    RuzgarUpdateManager.maybeShowStartupPopup(this@RuzgarHomeActivity, update)
+                }
             }
 
             override fun onError(message: String) {
@@ -1134,7 +1138,7 @@ class RuzgarHomeActivity : FCLActivity() {
         btnRow.addView(later, LinearLayout.LayoutParams(WRAP_CONTENT, dp(40)).apply {
             marginEnd = dp(8)
         })
-        val install = RuzgarUi.pillButton(this, "İndir ve Kur", true).apply {
+        val install = RuzgarUi.pillButton(this, "Güncelle", true).apply {
             setOnClickListener {
                 RuzgarUpdateManager.downloadAndInstall(this@RuzgarHomeActivity, update)
             }
